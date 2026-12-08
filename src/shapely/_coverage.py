@@ -96,7 +96,8 @@ def coverage_invalid_edges(geometry, gap_width=0.0, **kwargs):
     function will return False and this function can be used to find the
     edges of those gaps.
 
-    Geometries that are not Polygon or MultiPolygon are ignored.
+    Geometries that are not Polygon or MultiPolygon are ignored. Missing
+    values are not supported.
 
     .. versionadded:: 2.1.0
 
@@ -121,7 +122,12 @@ def coverage_invalid_edges(geometry, gap_width=0.0, **kwargs):
     geometries = np.asarray(geometry)
     # we always consider the full array as a single coverage -> ravel the input
     # to pass a 1D array
-    return lib.coverage_invalid_edges(geometries.ravel(order="K"), gap_width, **kwargs)
+    geometries = geometries.ravel(order="K")
+    # the ufunc currently skips missing values, causing a wrong input/output relation
+    if lib.is_missing(geometries).any():
+        raise ValueError("The coverage functions do not support missing values")
+
+    return lib.coverage_invalid_edges(geometries, gap_width, **kwargs)
 
 
 @requires_geos("3.12.0")
@@ -182,6 +188,11 @@ def coverage_simplify(geometry, tolerance, *, simplify_boundary=True):
     geometries = np.asarray(geometry)
     shape = geometries.shape
     geometries = geometries.ravel()
+
+    # creating the collection skips missing values, causing a wrong input/output
+    # relation after exploding
+    if lib.is_missing(geometries).any():
+        raise ValueError("The coverage functions do not support missing values")
 
     # create_collection acts on the inner axis
     collections = lib.create_collection(
@@ -267,8 +278,13 @@ def coverage_clean(
     geometries = np.asarray(geometry)
     # we always consider the full array as a single coverage -> ravel the input
     # to pass a 1D array
+    geometries = geometries.ravel(order="K")
+    # the ufunc currently skips missing values, causing a wrong input/output relation
+    if lib.is_missing(geometries).any():
+        raise ValueError("The coverage functions do not support missing values")
+
     return lib.coverage_clean(
-        geometries.ravel(order="K"),
+        geometries,
         gap_width,
         snapping_distance,
         np.intc(merge_strategy),

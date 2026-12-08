@@ -132,6 +132,31 @@ def test_coverage_is_valid_gap_width():
 
 
 @pytest.mark.skipif(shapely.geos_version < (3, 12, 0), reason="requires >= 3.12")
+def test_coverage_is_valid_empty_geoms():
+    poly1 = Polygon([(0, 0), (1, 1), (1, 0), (0, 0)])
+    poly2 = Polygon([(0, 0), (1, 1), (0, 1), (0, 0)])
+    poly_empty = Polygon()
+
+    # empty geometries get ignored in the coverage validation
+    assert shapely.coverage_is_valid([poly_empty, poly1, poly2])
+    actual = shapely.coverage_invalid_edges([poly_empty, poly1, poly2])
+    expected = np.array([empty_line_string, empty_line_string, empty_line_string])
+    assert_geometries_equal(actual, expected)
+
+
+@pytest.mark.skipif(shapely.geos_version < (3, 12, 0), reason="requires >= 3.12")
+def test_coverage_is_valid_missing_geoms():
+    poly1 = Polygon([(0, 0), (1, 1), (1, 0), (0, 0)])
+    poly2 = Polygon([(0, 0), (1, 1), (0, 1), (0, 0)])
+
+    # missing values get ignored in the coverage validation
+    assert shapely.coverage_is_valid([None, poly1, poly2])
+    assert shapely.coverage_is_valid([poly1, None, poly2, None])
+    # only missing values still gives True (treated as empty collection)
+    assert shapely.coverage_is_valid([None, None])
+
+
+@pytest.mark.skipif(shapely.geos_version < (3, 12, 0), reason="requires >= 3.12")
 def test_coverage_invalid_edges_gufunc():
     poly1 = shapely.from_wkt("POLYGON ((0 10, 10 10, 10 7, 10 3, 10 0, 0 0, 0 10))")
     poly2 = shapely.from_wkt("POLYGON ((10 10, 20 10, 20 0, 10 0, 10 3, 10 7, 10 10))")
@@ -165,6 +190,17 @@ def test_coverage_invalid_edges_gufunc():
 def test_coverage_invalid_edges_invalid_input():
     with pytest.raises(TypeError, match="One of the arguments is of incorrect type"):
         shapely.coverage_invalid_edges([Point(1, 1), 2.5])
+
+
+@pytest.mark.skipif(shapely.geos_version < (3, 12, 0), reason="requires >= 3.12")
+def test_coverage_invalid_edges_missing_geoms():
+    poly1 = Polygon([(0, 0), (1, 1), (1, 0), (0, 0)])
+    poly2 = Polygon([(0, 0), (1, 1), (0, 1), (0, 0)])
+
+    with pytest.raises(
+        ValueError, match="The coverage functions do not support missing values"
+    ):
+        shapely.coverage_invalid_edges([None, poly1, poly2])
 
 
 @pytest.mark.skipif(shapely.geos_version < (3, 12, 0), reason="GEOS < 3.12")
@@ -251,6 +287,22 @@ def test_coverage_simplify_array():
             ]
         ),
     ).all()
+
+
+@pytest.mark.skipif(shapely.geos_version < (3, 12, 0), reason="requires >= 3.12")
+def test_coverage_simplify_missing_geoms():
+    poly1 = Polygon([(0, 0), (1, 1), (1, 0), (0, 0)])
+    poly2 = Polygon([(0, 0), (1, 1), (0, 1), (0, 0)])
+
+    with pytest.raises(
+        ValueError, match="The coverage functions do not support missing values"
+    ):
+        shapely.coverage_simplify([None, poly1, poly2], 1.0)
+
+    with pytest.raises(
+        ValueError, match="The coverage functions do not support missing values"
+    ):
+        shapely.coverage_simplify(None, 1.0)
 
 
 @pytest.mark.skipif(shapely.geos_version >= (3, 12, 0), reason="requires >= 3.12")
@@ -518,3 +570,14 @@ def test_coverage_clean_geom_types(geometry):
     else:
         with pytest.raises(TypeError, match="incorrect geometry type"):
             shapely.coverage_clean([geometry, geometry])
+
+
+@pytest.mark.skipif(shapely.geos_version < (3, 14, 0), reason="GEOS < 3.14")
+def test_coverage_clean_missing_geoms():
+    poly1 = Polygon([(0, 0), (1, 1), (1, 0), (0, 0)])
+    poly2 = Polygon([(0, 0), (1, 1), (0, 1), (0, 0)])
+
+    with pytest.raises(
+        ValueError, match="The coverage functions do not support missing values"
+    ):
+        shapely.coverage_clean([None, poly1, poly2])
